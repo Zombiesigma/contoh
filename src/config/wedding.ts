@@ -113,23 +113,23 @@ export const WEDDING_CONFIG = {
     venue: {
       title: 'Cisaat, Sukabumi',
       address: 'Cisaat, Kab. Sukabumi, Jawa Barat',
-      mapsUrl: 'https://maps.google.com/?q=Cisaat+Sukabumi',
+      mapsUrl: 'https://maps.app.goo.gl/8YVkLGhnRi7AbaCz5',
     },
   },
   gifts: {
     note: 'Doa restu Anda merupakan karunia yang sangat berarti bagi kami. Apabila memberi adalah ungkapan tanda kasih Anda, tanda kasih dapat disampaikan secara cashless melalui rekening berikut.',
     accounts: [
       {
-        id: 'bca',
-        bank: 'BCA',
-        number: '1234567890',
+        id: 'mandiri',
+        bank: 'Mandiri',
+        number: '1820018016238',
         owner: 'a.n. Yugis Permana',
-        label: 'Bank Central Asia',
+        label: 'Mandiri',
       },
       {
-        id: 'bri',
-        bank: 'BRI / Seabank',
-        number: '0987654321',
+        id: 'bni',
+        bank: 'BNI',
+        number: '1814243635',
         owner: 'a.n. Yunita',
         label: 'Transfer Bank',
       },
