@@ -102,7 +102,7 @@ export const WEDDING_CONFIG = {
   events: {
     akad: {
       title: 'Akad Nikah',
-      time: '08.00 WIB – selesai',
+      time: '09.00 WIB – selesai',
       note: 'Prosesi ijab kabul khidmat bersama keluarga inti dan tamu undangan.',
     },
     resepsi: {
