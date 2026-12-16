@@ -69,8 +69,8 @@ export const WEDDING_CONFIG = {
   },
   music: {
     file: '/assets/instrumental-sunda.mp3',
-    title: 'Instrumental Sunda',
-    subtitle: 'Alunan Pengiring Hari Bahagia',
+    title: 'Sampai Jadi Debu',
+    subtitle: 'Banda Neira',
   },
   photos: {
     hero: heroPhotoUrl,
