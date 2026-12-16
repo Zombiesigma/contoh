@@ -214,10 +214,15 @@ export function RsvpSection({ defaultGuestName }: { defaultGuestName: string }) 
       window.setTimeout(() => setSubmittedSuccess(false), 5000);
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
-      if (msg.toLowerCase().includes('quota')) {
+      const normalizedError = msg.toLowerCase();
+      if (normalizedError.includes('quota')) {
         setFormError('Kuota harian database tercapai. Silakan coba lagi besok.');
+      } else if (normalizedError.includes('permission-denied') || normalizedError.includes('missing or insufficient permissions')) {
+        setFormError('Database menolak RSVP. Aturan keamanan Firestore belum sesuai atau belum dipublikasikan.');
+      } else if (normalizedError.includes('unavailable') || normalizedError.includes('network')) {
+        setFormError('Server database tidak dapat dijangkau. Periksa koneksi internet lalu coba kembali.');
       } else {
-        setFormError('Gagal mengirim RSVP. Periksa koneksi Anda dan coba kembali.');
+        setFormError('Gagal mengirim RSVP. Silakan coba kembali. Jika masih gagal, periksa Console browser untuk detail Firebase.');
       }
       try {
         handleFirestoreError(error, OperationType.CREATE, RSVP_COLLECTION);
