@@ -12,13 +12,12 @@ import {
  * Database Firestore hanya digunakan untuk fitur RSVP & Ucapan tamu.
  */
 const firebaseEnvConfig = {
-  apiKey: "AIzaSyCsPjxiF0ZLjlQfWxostUn4ob_403os_4o",
-  authDomain: "undangan-ydany.firebaseapp.com",
-  projectId: "undangan-ydany",
-  storageBucket: "undangan-ydany.firebasestorage.app",
-  messagingSenderId: "205985901318",
-  appId: "1:205985901318:web:b39b3e210f5d8811748c87",
-  measurementId: "G-TD8L9C9WWT",
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY?.trim() || '',
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN?.trim() || '',
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID?.trim() || '',
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET?.trim() || '',
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID?.trim() || '',
+  appId: import.meta.env.VITE_FIREBASE_APP_ID?.trim() || '',
 };
 
 const firestoreDatabaseId = import.meta.env.VITE_FIREBASE_DATABASE_ID?.trim() || '';
