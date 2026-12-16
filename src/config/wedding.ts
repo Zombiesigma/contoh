@@ -111,8 +111,8 @@ export const WEDDING_CONFIG = {
       note: 'Ramah tamah dan berbagi kebahagiaan bersama keluarga serta sahabat.',
     },
     venue: {
-      title: 'Cisaat, Sukabumi',
-      address: 'Cisaat, Kab. Sukabumi, Jawa Barat',
+      title: 'Jln. Lempeng, Cisaat, Palabuhanratu, Sukabumi',
+      address: 'Jln. Lempeng, Cisaat, Palabuhanratu, Kab. Sukabumi, Jawa Barat',
       mapsUrl: 'https://maps.app.goo.gl/8YVkLGhnRi7AbaCz5',
     },
   },
