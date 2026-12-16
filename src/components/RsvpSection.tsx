@@ -91,6 +91,16 @@ export function RsvpSection({ defaultGuestName }: { defaultGuestName: string }) 
   const [fatalError, setFatalError] = useState<Error | null>(null);
   const [filter, setFilter] = useState<FilterMode>('semua');
 
+  useEffect(() => {
+    if (
+      defaultGuestName &&
+      defaultGuestName !== 'Tamu Undangan' &&
+      !name.trim()
+    ) {
+      setName(defaultGuestName.slice(0, MAX_NAME_LEN));
+    }
+  }, [defaultGuestName, name]);
+
   if (fatalError) {
     throw fatalError;
   }
@@ -366,7 +376,7 @@ export function RsvpSection({ defaultGuestName }: { defaultGuestName: string }) 
                   maxLength={MAX_MESSAGE_LEN}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Tuliskan doa dan harapan terbaik untuk Yugis & Yunita..."
+                  placeholder="Tuliskan doa dan harapan terbaik..."
                   className="mt-1.5 w-full resize-y rounded-xl border border-ink/15 bg-canvas/45 px-3.5 py-3 text-sm leading-relaxed text-ink placeholder:text-muted/65 transition-colors focus:border-maroon focus:bg-ivory focus:outline-none focus-visible:ring-2 focus-visible:ring-maroon/20"
                 />
               </div>
@@ -414,7 +424,7 @@ export function RsvpSection({ defaultGuestName }: { defaultGuestName: string }) 
         </div>
       </FadeReveal>
 
-      {/* Live Wishes Feed (Separated cleanly by whitespace & hairlines — no nested cards) */}
+      {/* Live Wishes Feed */}
       <FadeReveal delay={0.14} className="mx-auto mt-10 max-w-md text-left">
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-ink/12 pb-3.5">
           <div>
@@ -431,7 +441,6 @@ export function RsvpSection({ defaultGuestName }: { defaultGuestName: string }) 
             </p>
           </div>
 
-          {/* Interactive filter tabs */}
           <div
             role="tablist"
             aria-label="Filter ucapan tamu"
