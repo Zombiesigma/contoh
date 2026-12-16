@@ -1,4 +1,4 @@
-import heroPhotoUrl from '/assets/foto-pasangan-utama.jpg';
+import heroPhotoUrl from '/public/assets/foto-pasangan-utama.jpg';
 
 export type PhotoKey =
   | 'hero'
