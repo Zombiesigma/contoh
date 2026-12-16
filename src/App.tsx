@@ -331,13 +331,13 @@ export default function App() {
             >
               <FadeReveal>
                 <p className="text-xs font-medium tracking-[0.14em] text-muted">
-                  Dengan Memohon Rahmat &amp; Ridho-Nya
+                  Dengan Memohon Rahmat Dan Ridho-nya.
                 </p>
                 <h2 className="mt-1.5 font-display text-4xl font-medium italic text-maroon sm:text-[42px]">
                   Mempelai Berbahagia
                 </h2>
                 <p className="mx-auto mt-2 max-w-xs text-sm text-muted">
-                  Dengan penuh sukacita, kami bermaksud menyelenggarakan pernikahan kami.
+                  Kami bermaksud mengundang Bapak/Ibu/Saudara/i untuk menghadiri acara pernikahan kami...
                 </p>
               </FadeReveal>
 
