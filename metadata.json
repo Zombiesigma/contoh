@@ -1,0 +1,6 @@
+{
+  "name": "Yugis & Yunita — Wedding Invitation",
+  "description": "Undangan pernikahan digital interaktif Yugis Permana & Yunita — 17 Januari 2027, Sukabumi, lengkap dengan RSVP dan ucapan langsung.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

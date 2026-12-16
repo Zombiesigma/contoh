@@ -1,0 +1,48 @@
+{
+  "entities": {
+    "RsvpEntry": {
+      "title": "RsvpEntry",
+      "description": "Public guest RSVP confirmation and wedding wish for Yugis & Yunita.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Display name of the guest submitting the RSVP.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "description": "Attendance confirmation status.",
+          "enum": ["Hadir", "Tidak Hadir"]
+        },
+        "guests": {
+          "type": "integer",
+          "description": "Number of attending guests (1-5 when Hadir, 0 when Tidak Hadir)."
+        },
+        "message": {
+          "type": "string",
+          "description": "Wedding wish and blessing message from the guest.",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Explicit visibility marker for the public guestbook wall (always true on create)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned timestamp when the RSVP was created."
+        }
+      },
+      "required": ["name", "status", "guests", "message", "isPublic", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/rsvps/{rsvpId}": {
+      "schema": { "$ref": "#/entities/RsvpEntry" },
+      "description": "Collection of guest RSVP confirmations and wedding wishes."
+    }
+  }
+}
