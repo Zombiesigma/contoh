@@ -1,9 +1,29 @@
-import { createClient } from '@supabase/supabase-js'
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
+import { createClient } from '@supabase/supabase-js';
 
-export const supabase = createClient(
-  supabaseUrl,
-  supabaseKey
-)
+const supabaseUrl =
+  import.meta.env.VITE_PUBLIC_SUPABASE_URL?.trim() || '';
+
+const supabaseKey =
+  import.meta.env.VITE_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() || '';
+
+export const isSupabaseConfigured = Boolean(
+  supabaseUrl && supabaseKey
+);
+
+export const supabase = isSupabaseConfigured
+  ? createClient(supabaseUrl, supabaseKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+      global: {
+        fetch: (input, init) =>
+          fetch(input, {
+            ...init,
+            signal: init?.signal,
+          }),
+      },
+    })
+  : null;
