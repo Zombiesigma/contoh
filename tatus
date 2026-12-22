@@ -1,0 +1,11 @@
+* [33m1b63aa1[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m Initial commit
+[31m|[m * [33md8c2149[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m Add environment variables for Firebase configuration
+[31m|[m * [33md84824c[m Update .env.example
+[31m|[m[31m/[m  
+* [33me1b6f92[m Update akad event time from 08:00 to 09:00 WIB
+* [33m21aa0fb[m Update wedding invitation text for clarity
+* [33m7a3662c[m Update wedding music title and subtitle
+* [33m33223f0[m Add files via upload
+* [33m095475a[m Delete public/assets/foto-kenangan-3.jpg
+* [33m76a15fa[m Delete public/assets/foto-kenangan-1.jpg
+* [33mf06b080[m Update wedding venue details
