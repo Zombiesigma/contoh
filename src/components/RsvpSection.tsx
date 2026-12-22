@@ -1,14 +1,6 @@
+
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import {
-  addDoc,
-  collection,
-  limit,
-  onSnapshot,
-  query,
-  serverTimestamp,
-  where,
-  type Timestamp,
-} from 'firebase/firestore';
+import { supabase, isSupabaseConfigured } from '@/src/lib/supabase';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
@@ -23,12 +15,6 @@ import {
   UserCheck,
   UserMinus,
 } from 'lucide-react';
-import {
-  db,
-  handleFirestoreError,
-  isFirebaseConfigured,
-  OperationType,
-} from '@/src/lib/firebase';
 import { FadeReveal } from '@/src/components/MotionPrimitives';
 
 type AttendanceStatus = 'Hadir' | 'Tidak Hadir';
@@ -43,6 +29,15 @@ interface RsvpRecord {
   createdAtMs: number;
 }
 
+interface SupabaseRsvpRow {
+  id: number | string;
+  name: string;
+  status: string;
+  guests: number;
+  message: string;
+  created_at: string | null;
+}
+
 const RSVP_COLLECTION = 'rsvps';
 const MAX_NAME_LEN = 80;
 const MAX_MESSAGE_LEN = 500;
@@ -51,14 +46,20 @@ const QUERY_LIMIT = 150;
 
 function formatRelativeTime(ms: number): string {
   if (!ms) return 'Baru saja';
+
   const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+
   if (diffSec < 45) return 'Baru saja';
+
   const diffMin = Math.floor(diffSec / 60);
   if (diffMin < 60) return `${diffMin} mnt lalu`;
+
   const diffHour = Math.floor(diffMin / 60);
   if (diffHour < 24) return `${diffHour} jam lalu`;
+
   const diffDay = Math.floor(diffHour / 24);
   if (diffDay < 7) return `${diffDay} hari lalu`;
+
   return new Intl.DateTimeFormat('id-ID', {
     day: 'numeric',
     month: 'short',
@@ -68,27 +69,48 @@ function formatRelativeTime(ms: number): string {
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
+
   if (parts.length === 0) return 'T';
   if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
+
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-export function RsvpSection({ defaultGuestName }: { defaultGuestName: string }) {
+function mapRsvpRow(row: SupabaseRsvpRow): RsvpRecord {
+  const timestamp = row.created_at
+    ? new Date(row.created_at).getTime()
+    : Date.now();
+
+  return {
+    id: String(row.id),
+    name: typeof row.name === 'string' ? row.name : 'Tamu',
+    status: row.status === 'Tidak Hadir' ? 'Tidak Hadir' : 'Hadir',
+    guests: typeof row.guests === 'number' ? row.guests : 0,
+    message: typeof row.message === 'string' ? row.message : '',
+    createdAtMs: Number.isFinite(timestamp) ? timestamp : Date.now(),
+  };
+}
+
+export function RsvpSection({
+  defaultGuestName,
+}: {
+  defaultGuestName: string;
+}) {
   const [status, setStatus] = useState<AttendanceStatus>('Hadir');
   const [guests, setGuests] = useState<number>(1);
+
   const [name, setName] = useState<string>(
     defaultGuestName && defaultGuestName !== 'Tamu Undangan'
       ? defaultGuestName.slice(0, MAX_NAME_LEN)
       : ''
   );
-  const [message, setMessage] = useState<string>('');
 
+  const [message, setMessage] = useState<string>('');
   const [entries, setEntries] = useState<RsvpRecord[]>([]);
-  const [loading, setLoading] = useState<boolean>(isFirebaseConfigured);
+  const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [submittedSuccess, setSubmittedSuccess] = useState<boolean>(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [fatalError, setFatalError] = useState<Error | null>(null);
   const [filter, setFilter] = useState<FilterMode>('semua');
 
   useEffect(() => {
@@ -101,58 +123,69 @@ export function RsvpSection({ defaultGuestName }: { defaultGuestName: string }) 
     }
   }, [defaultGuestName, name]);
 
-  if (fatalError) {
-    throw fatalError;
-  }
-
+  // Load RSVP data and subscribe to Supabase Realtime.
   useEffect(() => {
-    if (!isFirebaseConfigured || !db) {
+    if (!isSupabaseConfigured || !supabase) {
       setLoading(false);
       return;
     }
 
-    const rsvpQuery = query(
-      collection(db, RSVP_COLLECTION),
-      where('isPublic', '==', true),
-      limit(QUERY_LIMIT)
-    );
+    let active = true;
 
-    const unsubscribe = onSnapshot(
-      rsvpQuery,
-      (snapshot) => {
-        const list: RsvpRecord[] = snapshot.docs.map((docSnap) => {
-          const data = docSnap.data();
-          const ts = data.createdAt as Timestamp | null | undefined;
-          return {
-            id: docSnap.id,
-            name: typeof data.name === 'string' ? data.name : 'Tamu',
-            status: data.status === 'Tidak Hadir' ? 'Tidak Hadir' : 'Hadir',
-            guests: typeof data.guests === 'number' ? data.guests : 0,
-            message: typeof data.message === 'string' ? data.message : '',
-            createdAtMs: ts && typeof ts.toMillis === 'function' ? ts.toMillis() : Date.now(),
-          };
-        });
-        list.sort((a, b) => b.createdAtMs - a.createdAtMs);
-        setEntries(list);
+    const loadEntries = async () => {
+      const { data, error } = await supabase
+        .from(RSVP_COLLECTION)
+        .select('id, name, status, guests, message, created_at')
+        .eq('is_public', true)
+        .order('created_at', { ascending: false })
+        .limit(QUERY_LIMIT);
+
+      if (!active) return;
+
+      if (error) {
+        console.error('[RSVP] Gagal memuat data:', error);
         setLoading(false);
-      },
-      (error) => {
-        setLoading(false);
-        try {
-          handleFirestoreError(error, OperationType.LIST, RSVP_COLLECTION);
-        } catch (wrapped) {
-          setFatalError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
-        }
+        return;
       }
-    );
 
-    return unsubscribe;
+      const list = ((data ?? []) as SupabaseRsvpRow[]).map(mapRsvpRow);
+
+      setEntries(list);
+      setLoading(false);
+    };
+
+    void loadEntries();
+
+    const channel = supabase
+      .channel('public-rsvp-updates')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: RSVP_COLLECTION,
+        },
+        () => {
+          void loadEntries();
+        }
+      )
+      .subscribe((subscriptionStatus) => {
+        if (subscriptionStatus === 'CHANNEL_ERROR') {
+          console.error('[RSVP] Supabase Realtime gagal terhubung.');
+        }
+      });
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
   }, []);
 
   const stats = useMemo(() => {
     let attending = 0;
     let totalGuests = 0;
     let absent = 0;
+
     for (const item of entries) {
       if (item.status === 'Hadir') {
         attending += 1;
@@ -161,16 +194,24 @@ export function RsvpSection({ defaultGuestName }: { defaultGuestName: string }) 
         absent += 1;
       }
     }
-    return { total: entries.length, attending, totalGuests, absent };
+
+    return {
+      total: entries.length,
+      attending,
+      totalGuests,
+      absent,
+    };
   }, [entries]);
 
   const filteredEntries = useMemo(() => {
     if (filter === 'semua') return entries;
+
     return entries.filter((item) => item.status === filter);
   }, [entries, filter]);
 
   const handleStatusChange = (next: AttendanceStatus) => {
     setStatus(next);
+
     if (next === 'Hadir' && guests < 1) {
       setGuests(1);
     }
@@ -179,56 +220,98 @@ export function RsvpSection({ defaultGuestName }: { defaultGuestName: string }) 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setFormError(null);
+    setSubmittedSuccess(false);
 
-    if (!isFirebaseConfigured || !db) {
-      setFormError('Konfigurasi Firebase di file .env belum diisi.');
+    if (!isSupabaseConfigured || !supabase) {
+      setFormError(
+        'Konfigurasi Supabase belum tersedia. Periksa environment variables.'
+      );
       return;
     }
 
+    if (submitting) return;
+
     const trimmedName = name.trim().slice(0, MAX_NAME_LEN);
     const trimmedMessage = message.trim().slice(0, MAX_MESSAGE_LEN);
+
     const normalizedGuests =
-      status === 'Hadir' ? Math.max(1, Math.min(MAX_GUESTS, Math.round(guests))) : 0;
+      status === 'Hadir'
+        ? Math.max(1, Math.min(MAX_GUESTS, Math.round(guests)))
+        : 0;
 
     if (!trimmedName) {
       setFormError('Mohon tuliskan nama Anda.');
       return;
     }
+
     if (!trimmedMessage) {
       setFormError('Mohon tuliskan ucapan dan doa terbaik Anda.');
       return;
     }
 
     setSubmitting(true);
+
     try {
-      await addDoc(collection(db, RSVP_COLLECTION), {
+      const { error } = await supabase.from(RSVP_COLLECTION).insert({
         name: trimmedName,
         status,
         guests: normalizedGuests,
         message: trimmedMessage,
-        isPublic: true,
-        createdAt: serverTimestamp(),
+        is_public: true,
       });
+
+      if (error) {
+        console.error('[RSVP] Gagal mengirim:', error);
+
+        const normalizedError = error.message.toLowerCase();
+
+        if (
+          normalizedError.includes('permission') ||
+          normalizedError.includes('row-level security') ||
+          error.code === '42501'
+        ) {
+          setFormError(
+            'Database menolak RSVP. Periksa konfigurasi Row Level Security Supabase.'
+          );
+        } else if (
+          normalizedError.includes('network') ||
+          normalizedError.includes('fetch')
+        ) {
+          setFormError(
+            'Server database tidak dapat dijangkau. Periksa koneksi internet.'
+          );
+        } else {
+          setFormError(
+            'Gagal mengirim RSVP. Silakan coba kembali beberapa saat lagi.'
+          );
+        }
+
+        return;
+      }
+
       setMessage('');
       setSubmittedSuccess(true);
-      window.setTimeout(() => setSubmittedSuccess(false), 5000);
+
+      // Refresh the feed immediately after a successful submission.
+      const { data, error: refreshError } = await supabase
+        .from(RSVP_COLLECTION)
+        .select('id, name, status, guests, message, created_at')
+        .eq('is_public', true)
+        .order('created_at', { ascending: false })
+        .limit(QUERY_LIMIT);
+
+      if (!refreshError && data) {
+        setEntries((data as SupabaseRsvpRow[]).map(mapRsvpRow));
+      }
+
+      window.setTimeout(() => {
+        setSubmittedSuccess(false);
+      }, 5000);
     } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      const normalizedError = msg.toLowerCase();
-      if (normalizedError.includes('quota')) {
-        setFormError('Kuota harian database tercapai. Silakan coba lagi besok.');
-      } else if (normalizedError.includes('permission-denied') || normalizedError.includes('missing or insufficient permissions')) {
-        setFormError('Database menolak RSVP. Aturan keamanan Firestore belum sesuai atau belum dipublikasikan.');
-      } else if (normalizedError.includes('unavailable') || normalizedError.includes('network')) {
-        setFormError('Server database tidak dapat dijangkau. Periksa koneksi internet lalu coba kembali.');
-      } else {
-        setFormError('Gagal mengirim RSVP. Silakan coba kembali. Jika masih gagal, periksa Console browser untuk detail Firebase.');
-      }
-      try {
-        handleFirestoreError(error, OperationType.CREATE, RSVP_COLLECTION);
-      } catch {
-        // Already surfaced cleanly in formError and logged via handleFirestoreError
-      }
+      console.error('[RSVP] Unexpected error:', error);
+      setFormError(
+        'Terjadi kesalahan saat mengirim RSVP. Silakan coba kembali.'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -241,36 +324,45 @@ export function RsvpSection({ defaultGuestName }: { defaultGuestName: string }) 
           <MessageSquareHeart className="h-3.5 w-3.5 text-maroon" strokeWidth={1.7} />
           <span>Konfirmasi Kehadiran</span>
         </div>
+
         <h2 className="mt-1.5 font-display text-4xl font-medium italic text-maroon sm:text-[42px] text-balance">
           RSVP &amp; Ucapan Doa
         </h2>
+
         <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted">
           Mohon bantu kami mempersiapkan hari bahagia ini dengan mengonfirmasi kehadiran Anda.
         </p>
       </FadeReveal>
 
-      {/* RSVP Form Stationery Card */}
       <FadeReveal delay={0.08} className="mt-8">
         <div className="mx-auto max-w-md rounded-2xl border border-ink/10 bg-ivory p-6 text-left shadow-[0_14px_36px_rgba(43,37,32,0.07)] sm:p-7">
-          {!isFirebaseConfigured ? (
+          {!isSupabaseConfigured ? (
             <div className="py-4 text-center">
               <AlertCircle className="mx-auto h-7 w-7 text-maroon/80" strokeWidth={1.6} />
+
               <p className="mt-3 font-display text-2xl italic text-maroon">
                 Database RSVP Belum Terhubung
               </p>
+
               <p className="mt-1.5 text-xs leading-relaxed text-muted">
-                Salin template variabel <code className="font-semibold text-ink">VITE_FIREBASE_*</code>{' '}
-                dari <code className="font-semibold text-ink">.env.example</code> ke file{' '}
-                <code className="font-semibold text-ink">.env</code> untuk mengaktifkan penyimpanan RSVP Firebase.
+                Periksa variabel{' '}
+                <code className="font-semibold text-ink">
+                  VITE_SUPABASE_URL
+                </code>{' '}
+                dan{' '}
+                <code className="font-semibold text-ink">
+                  VITE_SUPABASE_PUBLISHABLE_KEY
+                </code>{' '}
+                pada konfigurasi environment.
               </p>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-              {/* Attendance Toggle */}
               <div>
                 <span className="block text-xs font-semibold text-ink">
                   Apakah Anda berkenan hadir?
                 </span>
+
                 <div className="mt-2 grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
@@ -285,6 +377,7 @@ export function RsvpSection({ defaultGuestName }: { defaultGuestName: string }) 
                     <UserCheck className="h-4 w-4" strokeWidth={1.75} />
                     <span>Hadir</span>
                   </button>
+
                   <button
                     type="button"
                     onClick={() => handleStatusChange('Tidak Hadir')}
@@ -301,7 +394,6 @@ export function RsvpSection({ defaultGuestName }: { defaultGuestName: string }) 
                 </div>
               </div>
 
-              {/* Guest Count Stepper (only when attending) */}
               <AnimatePresence initial={false}>
                 {status === 'Hadir' && (
                   <motion.div
@@ -314,8 +406,11 @@ export function RsvpSection({ defaultGuestName }: { defaultGuestName: string }) 
                     <div className="flex items-center justify-between pt-1">
                       <label htmlFor="guest-stepper" className="text-xs font-semibold text-ink">
                         Jumlah Tamu
-                        <span className="ml-1.5 font-normal text-muted">(maks. {MAX_GUESTS})</span>
+                        <span className="ml-1.5 font-normal text-muted">
+                          (maks. {MAX_GUESTS})
+                        </span>
                       </label>
+
                       <div
                         id="guest-stepper"
                         className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-canvas/60 p-1"
@@ -329,9 +424,11 @@ export function RsvpSection({ defaultGuestName }: { defaultGuestName: string }) 
                         >
                           <Minus className="h-3.5 w-3.5" strokeWidth={2} />
                         </button>
+
                         <span className="min-w-[2.2rem] text-center text-sm font-semibold text-ink tabular-nums">
                           {guests}
                         </span>
+
                         <button
                           type="button"
                           onClick={() => setGuests((g) => Math.min(MAX_GUESTS, g + 1))}
@@ -347,11 +444,11 @@ export function RsvpSection({ defaultGuestName }: { defaultGuestName: string }) 
                 )}
               </AnimatePresence>
 
-              {/* Name */}
               <div>
                 <label htmlFor="rsvp-name" className="block text-xs font-semibold text-ink">
                   Nama Lengkap
                 </label>
+
                 <input
                   id="rsvp-name"
                   type="text"
@@ -364,16 +461,17 @@ export function RsvpSection({ defaultGuestName }: { defaultGuestName: string }) 
                 />
               </div>
 
-              {/* Wish Message */}
               <div>
                 <div className="flex items-center justify-between">
                   <label htmlFor="rsvp-message" className="text-xs font-semibold text-ink">
                     Ucapan &amp; Doa
                   </label>
+
                   <span className="text-[11px] text-muted tabular-nums">
                     {message.length}/{MAX_MESSAGE_LEN}
                   </span>
                 </div>
+
                 <textarea
                   id="rsvp-message"
                   required
@@ -402,7 +500,9 @@ export function RsvpSection({ defaultGuestName }: { defaultGuestName: string }) 
                     className="flex items-center gap-2 text-xs font-medium text-sage-dark"
                   >
                     <Check className="h-4 w-4 shrink-0" strokeWidth={2.1} />
-                    <span>Terima kasih, konfirmasi dan doa Anda telah tersimpan.</span>
+                    <span>
+                      Terima kasih, konfirmasi dan doa Anda telah tersimpan.
+                    </span>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -429,17 +529,19 @@ export function RsvpSection({ defaultGuestName }: { defaultGuestName: string }) 
         </div>
       </FadeReveal>
 
-      {/* Live Wishes Feed */}
       <FadeReveal delay={0.14} className="mx-auto mt-10 max-w-md text-left">
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-ink/12 pb-3.5">
           <div>
             <h3 className="font-display text-3xl font-medium italic leading-none text-ink">
               Daftar Ucapan
             </h3>
+
             <p className="mt-1.5 text-xs text-muted tabular-nums">
               {stats.total} ucapan
               <span className="mx-1.5" aria-hidden="true">·</span>
-              <span className="text-sage-dark font-medium">{stats.attending} hadir</span>
+              <span className="text-sage-dark font-medium">
+                {stats.attending} hadir
+              </span>
               {stats.totalGuests > 0 && ` (${stats.totalGuests} tamu)`}
               <span className="mx-1.5" aria-hidden="true">·</span>
               <span>{stats.absent} berhalangan</span>
@@ -485,6 +587,7 @@ export function RsvpSection({ defaultGuestName }: { defaultGuestName: string }) 
           ) : filteredEntries.length === 0 ? (
             <div className="py-12 text-center">
               <Heart className="mx-auto h-5 w-5 text-maroon/45" strokeWidth={1.6} />
+
               <p className="mt-2 font-display text-xl italic text-ink/80">
                 {entries.length === 0
                   ? 'Jadilah yang pertama menuliskan doa'
@@ -514,14 +617,19 @@ export function RsvpSection({ defaultGuestName }: { defaultGuestName: string }) 
                     >
                       {getInitials(item.name)}
                     </div>
+
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                        <p className="truncate text-sm font-semibold text-ink">{item.name}</p>
+                        <p className="truncate text-sm font-semibold text-ink">
+                          {item.name}
+                        </p>
+
                         <span className="inline-flex items-center gap-1 text-[11px] text-muted tabular-nums">
                           <Clock className="h-3 w-3 opacity-70" strokeWidth={1.6} />
                           {formatRelativeTime(item.createdAtMs)}
                         </span>
                       </div>
+
                       <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
                         {item.status === 'Hadir' ? (
                           <span className="inline-flex items-center gap-1 font-medium text-sage-dark">
@@ -534,13 +642,17 @@ export function RsvpSection({ defaultGuestName }: { defaultGuestName: string }) 
                             Doa dari jauh
                           </span>
                         )}
+
                         {item.status === 'Hadir' && item.guests > 0 && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="tabular-nums">{item.guests} tamu</span>
+                            <span className="tabular-nums">
+                              {item.guests} tamu
+                            </span>
                           </>
                         )}
                       </p>
+
                       <p className="mt-2 break-words text-sm leading-relaxed text-ink/90">
                         “{item.message}”
                       </p>
