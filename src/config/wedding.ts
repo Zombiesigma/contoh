@@ -1,4 +1,3 @@
-import heroPhotoUrl from '/public/assets/foto-pasangan-utama.jpg';
 
 export type PhotoKey =
   | 'hero'
@@ -32,8 +31,8 @@ export interface GalleryItem {
 
 /**
  * Konfigurasi konten statis undangan Yugis & Yunita.
- * Hanya fitur RSVP & Ucapan yang menggunakan database Firebase Firestore (via .env).
- * Untuk memasang foto & musik asli, letakkan file di folder `public/assets/`.
+ * Fitur RSVP & Ucapan menggunakan Supabase.
+ * Foto dan musik diletakkan di folder public/assets/.
  */
 export const WEDDING_CONFIG = {
   couple: {
@@ -56,6 +55,7 @@ export const WEDDING_CONFIG = {
       initial: 'Y',
     },
   },
+
   date: {
     isoStart: '2027-01-17T08:00:00+07:00',
     isoEnd: '2027-01-17T15:00:00+07:00',
@@ -64,16 +64,18 @@ export const WEDDING_CONFIG = {
     monthDisplay: 'Januari 2027',
     compact: '17 · 01 · 2027',
     year: 2027,
-    monthIndex: 0, // Januari
+    monthIndex: 0,
     dayNumber: 17,
   },
+
   music: {
     file: '/assets/instrumental-sunda.mp3',
     title: 'Sampai Jadi Debu',
     subtitle: 'Banda Neira',
   },
+
   photos: {
-    hero: heroPhotoUrl,
+    hero: '/assets/foto-pasangan-utama.jpg',
     yugis: '/assets/foto-yugis.jpg',
     yunita: '/assets/foto-yunita.jpg',
     memory: '/assets/foto-kenangan-1.jpg',
@@ -85,6 +87,7 @@ export const WEDDING_CONFIG = {
     pb5: '/assets/foto-yugis.jpg',
     pb6: '/assets/foto-yunita.jpg',
   } as Record<PhotoKey, string>,
+
   verse: {
     salam: 'السَّلاَمُ عَلَيْكُمْ وَرَحْمَةُ اللهِ وَبَرَكَاتُهُ',
     arabic:
@@ -93,12 +96,15 @@ export const WEDDING_CONFIG = {
       '“Dan di antara tanda-tanda kekuasaan-Nya, Dia menciptakan pasangan untukmu dari jenismu sendiri agar kamu merasa tenteram kepadanya, dan Dia menjadikan di antaramu rasa kasih dan sayang.”',
     reference: 'QS. Ar-Rum : 21',
   },
+
   introLead:
     'Rasanya baru kemarin kami memulai cerita sederhana, dan kini kami melangkah menuju hari yang paling dinanti. Dengan penuh sukacita, kami mengundang Anda untuk turut merayakan hari istimewa kami.',
+
   story: {
     subtitle: 'Two Hearts, One Home',
     body: 'Kami bertemu tanpa rencana, menjadi dekat lewat cerita, dan jatuh cinta tanpa banyak kata. Dari sebuah perkenalan sederhana, lahirlah rasa yang membawa kami pada satu keyakinan: bahwa rumah bukan selalu tentang sebuah tempat, melainkan seseorang yang ingin kita pulang kepadanya. Dan kini, kami memilih untuk menjadi rumah bagi satu sama lain, untuk hari ini, esok, dan selamanya.',
   },
+
   events: {
     akad: {
       title: 'Akad Nikah',
@@ -116,6 +122,7 @@ export const WEDDING_CONFIG = {
       mapsUrl: 'https://maps.app.goo.gl/8YVkLGhnRi7AbaCz5',
     },
   },
+
   gifts: {
     note: 'Doa restu Anda merupakan karunia yang sangat berarti bagi kami. Apabila memberi adalah ungkapan tanda kasih Anda, tanda kasih dapat disampaikan secara cashless melalui rekening berikut.',
     accounts: [
@@ -135,6 +142,7 @@ export const WEDDING_CONFIG = {
       },
     ] as GiftAccount[],
   },
+
   gallery: [
     {
       key: 'pb1',
@@ -185,6 +193,7 @@ export const WEDDING_CONFIG = {
       tone: 'blush',
     },
   ] as GalleryItem[],
+
   closing: {
     salam: 'Wassalamu’alaikum Warahmatullahi Wabarakatuh',
     note: 'Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu.',
